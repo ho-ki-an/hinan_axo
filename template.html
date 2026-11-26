@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>避難安全検証 アクソメ・アニメーション</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1a2430;--sub:#5a6b7b;--line:#d7dee5;--acc:#0b5fa5;--ok:#0a7d43;--ng:#c0392b;--warn:#b26a00;--smoke:#5b6170}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Yu Gothic UI","Hiragino Sans","Meiryo",sans-serif;background:var(--bg);color:var(--ink);font-size:13px;line-height:1.5;display:grid;grid-template-columns:300px 1fr;grid-template-rows:1fr auto;height:100vh;overflow:hidden}
+#side{grid-row:1/3;background:var(--card);border-right:1px solid var(--line);padding:12px 14px;overflow:auto}
+#side h1{font-size:15px;margin:0 0 2px}
+#side .sub{color:var(--sub);font-size:11px;margin-bottom:10px}
+.grp{border-top:1px solid var(--line);padding:9px 0}
+.grp>label,.lbl{display:block;font-size:11px;color:var(--sub);margin-bottom:3px}
+select,button,input[type=file]{font:inherit}
+select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+button{padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1}
+.seg button.on{background:var(--acc);color:#fff}
+.chk{display:flex;gap:6px;align-items:center;font-size:12px;margin:3px 0}
+#verdict{border-left:4px solid var(--line);background:#f7f9fb;padding:7px 9px;border-radius:4px;font-size:12px}
+#verdict.pass{border-left-color:var(--ok)} #verdict.fail{border-left-color:var(--ng)}
+#verdict b.ok{color:var(--ok)} #verdict b.ng{color:var(--ng)}
+#events button{display:block;width:100%;text-align:left;margin:3px 0;font-size:12px;padding:3px 8px}
+#events .t{font-variant-numeric:tabular-nums;color:var(--sub);display:inline-block;width:4.2em}
+.note{font-size:11px;color:var(--sub)}
+#legend div{display:flex;align-items:center;gap:6px;font-size:11px;margin:2px 0}
+#legend i{display:inline-block;width:14px;height:10px;border-radius:2px}
+#view{position:relative;overflow:hidden}
+#view canvas{display:block}
+#hud{position:absolute;left:12px;top:10px;background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:8px;padding:6px 10px;pointer-events:none}
+#hud .clock{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+#hud .phase{font-size:12px;color:var(--sub)}
+#hud .cnt{font-size:12px}
+#camBtns{position:absolute;right:10px;top:10px;display:flex;gap:4px}
+#camBtns button{background:rgba(255,255,255,.9)}
+#drop{position:absolute;inset:0;background:rgba(11,95,165,.12);border:3px dashed var(--acc);display:none;align-items:center;justify-content:center;font-size:18px;color:var(--acc);pointer-events:none}
+.lab{font-size:10px;line-height:1.25;background:rgba(255,255,255,.86);border:1px solid #cfd7df;border-radius:4px;padding:2px 5px;white-space:nowrap;text-align:center;pointer-events:none}
+.lab b{font-size:11px}
+.lab .sm{color:#4a5160}
+.lab .hit{color:var(--ng);font-weight:700}
+#bottom{grid-column:2;background:var(--card);border-top:1px solid var(--line);padding:6px 12px 8px}
+#ctrl{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+#ctrl input[type=range]{flex:1}
+#tnum{font-variant-numeric:tabular-nums;width:6.5em;text-align:right}
+#gantt{width:100%;display:block;cursor:pointer;user-select:none}
+#gantt text{font-family:inherit}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<aside id="side">
+ <h1>避難安全検証 アクソメ</h1>
+ <div class="sub">階避難安全検証法アプリ(kai_hinan_b1)のJSONから、高さ入りの立体と煙・避難の経過を表示します。計算は同アプリの計算エンジンをそのまま使用。</div>
+ <div class="grp">
+  <label>データ</label>
+  <div class="row"><input type="file" id="file" accept=".json,application/json" style="width:100%"></div>
+  <div class="note" id="fname">画面にJSONをドラッグしても読み込めます</div>
+ </div>
+ <div class="grp">
+  <label>検証の種類</label>
+  <div class="seg" id="modeSeg"><button data-m="floor" class="on">階避難</button><button data-m="room">居室避難</button></div>
+ </div>
+ <div class="grp">
+  <label id="fireLbl">火災室</label>
+  <select id="fireSel"></select>
+  <div id="pathWrap" style="margin-top:6px"><label class="lbl">煙の伝播経路</label><select id="pathSel"></select></div>
+ </div>
+ <div class="grp"><div id="verdict"></div></div>
+ <div class="grp"><label>経過(クリックでその時刻へ)</label><div id="events"></div></div>
+ <div class="grp">
+  <label>表示</label>
+  <label class="chk"><input type="checkbox" id="optWalls" checked>壁を表示</label>
+  <label class="chk"><input type="checkbox" id="optLabels" checked>室ラベル</label>
+  <label class="chk"><input type="checkbox" id="optHlim" checked>限界煙層高さ(Hlim)の面</label>
+  <label class="chk"><input type="checkbox" id="optRed">煙層の中に頭が入った人を赤</label>
+  <div id="legend" style="margin-top:6px">
+   <div><i style="background:#3d78c9"></i>避難中の人 / <i style="background:#e8902a"></i>出口で滞留</div>
+   <div><i style="background:#6b7180;opacity:.6"></i>煙層(天井から下降)</div>
+   <div><i style="background:none;border:2px dashed #d0342c;height:8px"></i>限界煙層高さ Hlim</div>
+   <div><i style="background:#2f6fd6"></i>遮煙(2号) <i style="background:#e07b00"></i>1号 <i style="background:#8a96a3"></i>その他 の建具</div>
+  </div>
+ </div>
+ <div class="grp note" id="modelNote"></div>
+</aside>
+<div id="view">
+ <div id="hud"><div class="clock" id="clock">0:00</div><div class="phase" id="phase"></div><div class="cnt" id="cnt"></div></div>
+ <div id="camBtns"><button id="rotL" title="左へ90°">⟲</button><button id="rotR" title="右へ90°">⟳</button><button id="camTop">平面</button><button id="camIso">アクソメ</button></div>
+ <div id="drop">JSONをドロップ</div>
+</div>
+<div id="bottom">
+ <div id="ctrl">
+  <button id="play" class="pri" style="width:6.5em;white-space:nowrap">▶ 再生</button>
+  <button id="rew" title="最初へ">⏮</button>
+  <input type="range" id="seek" min="0" max="1000" value="0">
+  <span id="tnum">0.00 分</span>
+  <label class="note">速度 <select id="speed" style="width:auto"><option value="0.5">1分=0.5秒</option><option value="1">1分=1秒</option><option value="2">1分=2秒</option><option value="4" selected>1分=4秒</option><option value="10">1分=10秒</option><option value="30">1分=30秒(実時間の1/2)</option><option value="60">実時間</option></select></label>
+ </div>
+ <svg id="gantt" height="10"></svg>
+</div>
+
+<script>
+/* ===== kai_hinan_b1 計算エンジン(build時に extract_engine.mjs で同期) ===== */
+/*__ENGINE__*/
+/* ===== 初期表示用データ ===== */
+const SAMPLE = /*__SAMPLE__*/;
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+const $ = id => document.getElementById(id);
+const fmt2 = x => isFinite(x) ? (+x).toFixed(2) : "∞";
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const STAIR_H = 3.5;          // 階段室の表示高さ(入力値がないため表示用)
+const PERSON_H = 1.6;
+const DOORCOL = { c2: 0x2f6fd6, c1: 0xe07b00, other: 0x8a96a3 };
+
+/* ---------------- 状態 ---------------- */
+let SRC = null, MODEL = null, FLOOR = null, ROOMEV = {};
+let mode = "floor", fireId = null, pathIdx = 0;
+let T = 0, TMAX = 10, playing = false, lastTs = 0;
+let SCN = null;      // 立体シーンの構成物
+let SIM = null;      // 現在のシナリオ(煙・避難のタイムライン)
+
+/* ---------------- three.js ---------------- */
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0xf4f6f8);
+view.appendChild(renderer.domElement);
+const labelR = new CSS2DRenderer();
+labelR.domElement.style.position = "absolute"; labelR.domElement.style.top = "0"; labelR.domElement.style.pointerEvents = "none";
+view.appendChild(labelR.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 1000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c0c8, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(20, 40, 30); scene.add(sun);
+let camAz = Math.PI / 4, camCenter = new THREE.Vector3(), camSpan = 30;
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); labelR.setSize(w, h);
+  const a = w / h, s = camSpan * 0.46;
+  camera.left = -s * a; camera.right = s * a; camera.top = s; camera.bottom = -s; camera.updateProjectionMatrix();
+}
+function setCam(top) {
+  const d = 80;
+  if (top) camera.position.set(camCenter.x, camCenter.y + d, camCenter.z + 0.001);
+  else camera.position.set(camCenter.x + d * Math.sin(camAz) * 0.75, camCenter.y + d * 0.62, camCenter.z + d * Math.cos(camAz) * 0.75);
+  controls.target.copy(camCenter); camera.zoom = 1; camera.updateProjectionMatrix(); controls.update();
+}
+addEventListener("resize", resize);
+
+/* ---------------- 平面の幾何(ポンチ絵 pos: x右, y下 [m]) ---------------- */
+const P2 = (x, y, z = 0) => new THREE.Vector3(x, z, y);   // 平面(x,y)+高さz → three座標
+function rectOf(key) { return SRC.ponchi && SRC.ponchi.pos ? SRC.ponchi.pos[key] : null; }
+function contact(a, b) { // 2矩形の接する辺: {v:縦辺か, at, lo, len, n:a→bの法線}
+  const E = 0.05, ox0 = Math.max(a.x, b.x), ox1 = Math.min(a.x + a.w, b.x + b.w), oy0 = Math.max(a.y, b.y), oy1 = Math.min(a.y + a.h, b.y + b.h);
+  if (ox1 - ox0 > E) {
+    if (Math.abs(a.y + a.h - b.y) < E) return { v: false, at: b.y, lo: ox0, len: ox1 - ox0, n: [0, 1] };
+    if (Math.abs(b.y + b.h - a.y) < E) return { v: false, at: a.y, lo: ox0, len: ox1 - ox0, n: [0, -1] };
+  }
+  if (oy1 - oy0 > E) {
+    if (Math.abs(a.x + a.w - b.x) < E) return { v: true, at: b.x, lo: oy0, len: oy1 - oy0, n: [1, 0] };
+    if (Math.abs(b.x + b.w - a.x) < E) return { v: true, at: a.x, lo: oy0, len: oy1 - oy0, n: [-1, 0] };
+  }
+  return null;
+}
+function sideOf(R, sd) { // 外部出口の辺(T/B/L/R)
+  if (sd === "T") return { v: false, at: R.y, lo: R.x, len: R.w, n: [0, -1] };
+  if (sd === "B") return { v: false, at: R.y + R.h, lo: R.x, len: R.w, n: [0, 1] };
+  if (sd === "L") return { v: true, at: R.x, lo: R.y, len: R.h, n: [-1, 0] };
+  return { v: true, at: R.x + R.w, lo: R.y, len: R.h, n: [1, 0] };
+}
+const keyOfTo = to => to.type === "stair" ? "s:" + to.ref : to.type === "room" ? to.ref : null;
+
+/* 建具の一覧(両側入力の片割れは1枚にまとめる) */
+function buildDoors(m) {
+  const list = [];
+  m.rooms.forEach(r => {
+    const byPair = {};
+    (r.exits || []).forEach(e => { const k = keyOfTo(e.to) || "ground"; (byPair[k] = byPair[k] || []).push(e); });
+    Object.entries(byPair).forEach(([bk, exs]) => exs.forEach((e, j) => {
+      const A = rectOf(r.id); if (!A) return;
+      let ct, B = null;
+      if (bk === "ground") { if (!e.pcSide) return; ct = sideOf(A, e.pcSide); }
+      else { B = rectOf(bk); if (!B) return; ct = contact(A, B); if (!ct) return; }
+      const tPar = e.pcT != null ? e.pcT : (j + 0.5) / exs.length;
+      if (list.some(d => d.doorType === e.doorType && Math.abs((d.pcT ?? -1) - tPar) < 1e-6 && ((d.a === bk && d.b === r.id)))) return; // 片割れ
+      const c = ct.lo + ct.len * tPar;
+      list.push({ a: r.id, b: bk, e, doorType: e.doorType, pcT: tPar, v: ct.v, n: ct.n, pt: ct.v ? [ct.at, c] : [c, ct.at],
+        width: +e.rawW || +e.width || 0.8, topH: +e.topH || 2.0, botH: +e.botH || 0, cls: (DOOR[e.door] || DOOR.none).cls, noEvac: !!e.noEvac });
+    }));
+  });
+  return list;
+}
+
+/* ---------------- 読み込み・計算 ---------------- */
+function load(json, name) {
+  SRC = json;
+  MODEL = resolveModel(json);
+  FLOOR = calcFloor(MODEL);
+  ROOMEV = {};
+  MODEL.rooms.filter(r => r.verify).forEach(r => { ROOMEV[r.id] = calcRoomEvac(MODEL, r); });
+  $("fname").textContent = name || "サンプル(hinan_floor-6.json)";
+  buildScene();
+  fireId = null; pathIdx = 0;
+  fillSelectors();
+}
+function fillSelectors() {
+  const sel = $("fireSel"); sel.innerHTML = "";
+  if (mode === "floor") {
+    $("fireLbl").textContent = "火災室(階避難は各居室で出火した場合を検証)";
+    const pf = FLOOR.perFire;
+    if (!fireId || !pf.some(p => p.fire.id === fireId)) { // 余裕が最小(最も厳しい)火災室を既定に
+      const w = pf.slice().sort((a, b) => (a.tsmoke - a.tescR) - (b.tsmoke - b.tescR))[0]; fireId = w && w.fire.id;
+    }
+    pf.forEach(p => sel.add(new Option(`${p.fire.name}  (避難 ${fmt2(p.tescR)} / 煙 ${fmt2(p.tsmoke)} 分)${p.ok ? "" : " NG"}`, p.fire.id)));
+  } else {
+    $("fireLbl").textContent = "検証する居室(当該居室で出火)";
+    const ids = Object.keys(ROOMEV);
+    if (!fireId || !ids.includes(fireId)) fireId = ids.slice().sort((a, b) => (ROOMEV[a].tsR - ROOMEV[a].tescR) - (ROOMEV[b].tsR - ROOMEV[b].tescR))[0];
+    ids.forEach(id => { const r = ROOMEV[id]; sel.add(new Option(`${r.room.name}  (避難 ${fmt2(r.tescR)} / 煙 ${fmt2(r.tsR)} 分)${r.ok ? "" : " NG"}`, id)); });
+  }
+  sel.value = fireId;
+  fillPaths();
+}
+function fillPaths() {
+  const ps = $("pathSel"); ps.innerHTML = "";
+  $("pathWrap").style.display = mode === "floor" ? "" : "none";
+  if (mode === "floor") {
+    const pf = FLOOR.perFire.find(p => p.fire.id === fireId);
+    const pd = pf ? pf.pathDet : [];
+    const gi = pf && pf.govPath ? pd.indexOf(pf.govPath) : 0;
+    pd.forEach((p, i) => ps.add(new Option(p.rows.map(r => r.room.name).join(" → ") + `  計${fmt2(p.sumR)}分${i === gi ? "(支配)" : ""}`, i)));
+    pathIdx = clamp(pathIdx, 0, Math.max(pd.length - 1, 0));
+    if (pathIdx === 0 && gi > 0) pathIdx = gi;
+    ps.value = pathIdx;
+  }
+  buildSim();
+}
+
+/* ---------------- 立体 ---------------- */
+function disposeScene() {
+  if (!SCN) return;
+  scene.remove(SCN.root);
+  SCN.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); if (o.isCSS2DObject) o.element.remove(); });
+}
+function buildScene() {
+  disposeScene();
+  const root = new THREE.Group(); scene.add(root);
+  SCN = { root, rooms: {}, doors: buildDoors(MODEL), walls: new THREE.Group(), hlims: new THREE.Group() };
+  root.add(SCN.walls, SCN.hlims);
+  const nodes = [];
+  MODEL.rooms.forEach(r => { const R = rectOf(r.id); if (R) nodes.push({ key: r.id, R, H: +r.Hroom || 2.5, name: r.name, kind: r.kind, room: r }); });
+  (MODEL.stairs || []).forEach(s => { const R = rectOf("s:" + s.id); if (R) nodes.push({ key: "s:" + s.id, R, H: STAIR_H, name: s.name, kind: "stair" }); });
+  // 範囲・カメラ
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, hmax = 0;
+  nodes.forEach(n => { x0 = Math.min(x0, n.R.x); y0 = Math.min(y0, n.R.y); x1 = Math.max(x1, n.R.x + n.R.w); y1 = Math.max(y1, n.R.y + n.R.h); hmax = Math.max(hmax, n.H); });
+  camCenter.set((x0 + x1) / 2, hmax * 0.35, (y0 + y1) / 2); camSpan = Math.max(x1 - x0, y1 - y0) * 0.95 + 4;
+  // 地盤
+  const base = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 3, 0.2, y1 - y0 + 3), new THREE.MeshLambertMaterial({ color: 0xdde3e9 }));
+  base.position.set((x0 + x1) / 2, -0.11, (y0 + y1) / 2); root.add(base);
+
+  const floorCol = { room: 0xfbe9ef, corridor: 0xe6eef8, lobby: 0xe9f3ea, stair: 0xe3e7eb };
+  nodes.forEach(n => {
+    const { R, H } = n, g = new THREE.Group(); root.add(g);
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(R.w - 0.06, 0.06, R.h - 0.06), new THREE.MeshLambertMaterial({ color: floorCol[n.kind] || 0xf0f0f0 }));
+    fl.position.copy(P2(R.x + R.w / 2, R.y + R.h / 2, 0.03)); g.add(fl);
+    if (n.kind === "stair") addStairSteps(g, R);
+    // 壁(建具の開口を抜く)
+    buildWalls(n);
+    // 煙層
+    const smoke = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x5b6170, transparent: true, opacity: 0.45, depthWrite: false }));
+    smoke.visible = false; smoke.renderOrder = 2; g.add(smoke);
+    const smokeTop = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x3c414d, transparent: true, opacity: 0.5 }));
+    smokeTop.visible = false; g.add(smokeTop);
+    // Hlim面
+    const hl = new THREE.Group(); hl.visible = false; SCN.hlims.add(hl);
+    const hpl = new THREE.Mesh(new THREE.PlaneGeometry(R.w - 0.1, R.h - 0.1), new THREE.MeshBasicMaterial({ color: 0xd0342c, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+    hpl.rotation.x = -Math.PI / 2; hpl.position.copy(P2(R.x + R.w / 2, R.y + R.h / 2, 0)); hl.add(hpl);
+    const pts = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h], [R.x, R.y]].map(p => P2(p[0], p[1], 0));
+    const hline = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xd0342c, dashSize: 0.35, gapSize: 0.22 }));
+    hline.computeLineDistances(); hl.add(hline);
+    // ラベル
+    const el = document.createElement("div"); el.className = "lab";
+    const lab = new CSS2DObject(el); lab.position.copy(P2(R.x + R.w / 2, R.y + R.h / 2, H + 0.25)); g.add(lab);
+    SCN.rooms[n.key] = { ...n, g, smoke, smokeTop, hl, lab, el };
+  });
+  // 建具
+  SCN.doors.forEach(d => {
+    const w = Math.max(d.width, 0.6), col = d.noEvac ? 0x999999 : DOORCOL[d.cls] || DOORCOL.other;
+    const [cx, cy] = d.pt, t = d.v ? [0, 1] : [1, 0];
+    const fr = new THREE.Group();
+    const mat = new THREE.MeshLambertMaterial({ color: col });
+    const jamb = (s) => { const m = new THREE.Mesh(new THREE.BoxGeometry(d.v ? 0.14 : 0.06, d.topH, d.v ? 0.06 : 0.14), mat); m.position.copy(P2(cx + t[0] * s * w / 2, cy + t[1] * s * w / 2, d.topH / 2)); return m; };
+    fr.add(jamb(1), jamb(-1));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(d.v ? 0.14 : w, 0.06, d.v ? w : 0.14), mat); head.position.copy(P2(cx, cy, d.topH)); fr.add(head);
+    root.add(fr);
+  });
+  // 人(インスタンス)
+  const pg = new THREE.CapsuleGeometry(0.17, PERSON_H - 0.34, 3, 8);
+  SCN.people = new THREE.InstancedMesh(pg, new THREE.MeshLambertMaterial({ color: 0xffffff }), 400);
+  SCN.people.count = 0; SCN.people.frustumCulled = false; root.add(SCN.people);
+  // 火源
+  SCN.fire = new THREE.Group();
+  const fmat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9 });
+  const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 10), fmat); f1.position.y = 0.55;
+  const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.7, 10), new THREE.MeshBasicMaterial({ color: 0xffd34d })); f2.position.y = 0.4;
+  SCN.fire.add(f1, f2); SCN.fireLight = new THREE.PointLight(0xff8a3a, 30, 12); SCN.fireLight.position.y = 1.2; SCN.fire.add(SCN.fireLight);
+  root.add(SCN.fire);
+  // 煙の流れ(粒子)
+  SCN.puffs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshLambertMaterial({ color: 0x4d525e, transparent: true, opacity: 0.55, depthWrite: false }), 300);
+  SCN.puffs.count = 0; SCN.puffs.frustumCulled = false; SCN.puffs.renderOrder = 3; root.add(SCN.puffs);
+  resize(); setCam(false);
+  applyOpts();
+}
+function addStairSteps(g, R) {
+  const long = R.h >= R.w, n = 10, mat = new THREE.MeshLambertMaterial({ color: 0xc9d0d7 });
+  const L = long ? R.h : R.w, W = (long ? R.w : R.h) / 2 - 0.1;
+  for (let i = 0; i < n; i++) { // 折返し階段の上り側を段で表現
+    const h = (i + 1) * (STAIR_H / 2) / n, d = (L - 1.6) / n;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(long ? W : d, h, long ? d : W), mat);
+    if (long) b.position.copy(P2(R.x + 0.05 + W / 2, R.y + R.h - 0.8 - (i + 0.5) * d, h / 2));
+    else b.position.copy(P2(R.x + 0.8 + (i + 0.5) * d, R.y + 0.05 + W / 2, h / 2));
+    g.add(b);
+  }
+}
+function buildWalls(n) {
+  const { R, H, key } = n;
+  const mat = new THREE.MeshLambertMaterial({ color: n.kind === "stair" ? 0xb9c3cc : 0xf2f4f6, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+  const lmat = new THREE.LineBasicMaterial({ color: 0x5f6b78 });
+  const edges = [
+    { v: false, at: R.y, lo: R.x, hi: R.x + R.w }, { v: false, at: R.y + R.h, lo: R.x, hi: R.x + R.w },
+    { v: true, at: R.x, lo: R.y, hi: R.y + R.h }, { v: true, at: R.x + R.w, lo: R.y, hi: R.y + R.h }];
+  edges.forEach(ed => {
+    const ops = SCN.doors.filter(d => (d.a === key || d.b === key) && d.v === ed.v && Math.abs((d.v ? d.pt[0] : d.pt[1]) - ed.at) < 0.05)
+      .map(d => { const c = d.v ? d.pt[1] : d.pt[0], w = Math.max(d.width, 0.6); return { lo: c - w / 2, hi: c + w / 2, top: d.topH }; })
+      .sort((a, b) => a.lo - b.lo);
+    let cur = ed.lo;
+    const panel = (a, b, z0, z1) => {
+      if (b - a < 0.01 || z1 - z0 < 0.01) return;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(b - a, z1 - z0), mat);
+      const c = (a + b) / 2;
+      m.position.copy(ed.v ? P2(ed.at, c, (z0 + z1) / 2) : P2(c, ed.at, (z0 + z1) / 2));
+      if (ed.v) m.rotation.y = Math.PI / 2;
+      m.renderOrder = 1; SCN.walls.add(m);
+    };
+    ops.forEach(o => { panel(cur, o.lo, 0, H); panel(o.lo, o.hi, o.top, H); cur = o.hi; });
+    panel(cur, ed.hi, 0, H);
+  });
+  // 上端・柱の線
+  const c = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h]];
+  const seg = [];
+  c.forEach((p, i) => { const q = c[(i + 1) % 4]; seg.push(P2(p[0], p[1], H), P2(q[0], q[1], H), P2(p[0], p[1], 0), P2(p[0], p[1], H), P2(p[0], p[1], 0), P2(q[0], q[1], 0)); });
+  SCN.walls.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), lmat));
+}
+
+/* ---------------- シナリオ(煙・避難のタイムライン) ---------------- */
+let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function evacGraph() { // 避難に使える建具の隣接(逆向きも通行可/アプリと同じ扱い)
+  const adj = {};
+  SCN.doors.forEach(d => { if (d.noEvac || d.b === "ground") return; (adj[d.a] = adj[d.a] || []).push({ to: d.b, d }); (adj[d.b] = adj[d.b] || []).push({ to: d.a, d }); });
+  return adj;
+}
+function bfsRoute(start, isGoal) {
+  const adj = evacGraph(), prev = { [start]: null }, q = [start];
+  while (q.length) {
+    const c = q.shift();
+    if (c !== start && isGoal(c)) { const seq = []; let k = c; while (prev[k]) { seq.unshift(prev[k]); k = prev[k].from; } return seq; }
+    (adj[c] || []).forEach(({ to, d }) => { if (!(to in prev)) { prev[to] = { from: c, to, d }; q.push(to); } });
+  }
+  return null;
+}
+function polyRoute(start, seq, tail) { // 室内は直交経路、廊下は中心線を歩く
+  const pts = [start]; let cur = start, gateS = 0;
+  seq.forEach((st, i) => {
+    const d = st.d, n = d.a === st.from ? d.n : [-d.n[0], -d.n[1]];
+    const Qin = [d.pt[0] - n[0] * 0.45, d.pt[1] - n[1] * 0.45], Qout = [d.pt[0] + n[0] * 0.45, d.pt[1] + n[1] * 0.45];
+    const node = SCN.rooms[st.from];
+    if (node && node.kind === "corridor" && i > 0) {
+      const R = node.R;
+      if (R.w >= R.h) { const cy = R.y + R.h / 2; pts.push([cur[0], cy], [Qin[0], cy]); }
+      else { const cx = R.x + R.w / 2; pts.push([cx, cur[1]], [cx, Qin[1]]); }
+    } else if (!d.v) pts.push([Qin[0], cur[1]]); else pts.push([cur[0], Qin[1]]);
+    pts.push(Qin, d.pt.slice());
+    if (i === seq.length - 1) { gateS = -1; pts.push([d.pt[0] + n[0] * tail, d.pt[1] + n[1] * tail]); }
+    else pts.push(Qout);
+    cur = Qout;
+  });
+  // 累積距離
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const gi = pts.length - 2; // 最後の建具の点
+  return { pts, cum, L: cum[cum.length - 1], Lg: cum[gi] };
+}
+function ptAt(r, s) {
+  s = clamp(s, 0, r.L);
+  let i = 1; while (i < r.cum.length - 1 && r.cum[i] < s) i++;
+  const a = r.pts[i - 1], b = r.pts[i], seg = r.cum[i] - r.cum[i - 1] || 1, u = (s - r.cum[i - 1]) / seg;
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+}
+function spawnPeople(room, nP) {
+  const R = rectOf(room.id), out = [], m = Math.min(0.7, R.w / 4, R.h / 4);
+  const cols = Math.max(1, Math.round(Math.sqrt(nP * R.w / R.h))), rows = Math.ceil(nP / cols);
+  for (let i = 0; i < nP; i++) {
+    const cx = i % cols, cy = Math.floor(i / cols);
+    out.push([R.x + m + (R.w - 2 * m) * (cx + 0.5 + (rnd() - 0.5) * 0.6) / cols, R.y + m + (R.h - 2 * m) * (cy + 0.5 + (rnd() - 0.5) * 0.6) / rows]);
+  }
+  return out;
+}
+function buildSim() {
+  seed = 7;
+  const sim = { smoke: [], people: [], events: [], fireKey: fireId, gantt: [] };
+  if (mode === "floor") {
+    const pf = FLOOR.perFire.find(p => p.fire.id === fireId); if (!pf) return;
+    const path = pf.pathDet[pathIdx];
+    // 煙: 経路上の各室が順に Hlim まで降下(各室の降下時間は切捨て値の和=階煙降下時間)
+    let t0 = 0;
+    (path ? path.rows : []).forEach((rw, i) => {
+      const ts = floor2(rw.ts);
+      sim.smoke.push({ key: rw.room.id, H: +rw.room.Hroom, Hlim: rw.Hlim.v, t0, t1: t0 + ts, ts, from: i ? path.rows[i - 1].room.id : null, how: rw.Hlim.how, vsHow: rw.vsHow });
+      t0 += ts;
+    });
+    sim.tsmoke = pf.tsmoke; sim.tesc = pf.tescR;
+    const tS = ceil2(pf.tstart), tT = ceil2(pf.ttravel), tQ = ceil2(pf.tqueue);
+    sim.gateOpen = tS + tT; sim.tq = tQ; sim.tstart = tS;
+    // 人: 階の全居室の在館者 → 直通階段
+    const loads = MODEL.rooms.map(r => roomLoad(MODEL, r)), tot = Math.round(loads.reduce((a, b) => a + b, 0));
+    const alloc = loads.map(Math.floor); let rest = tot - alloc.reduce((a, b) => a + b, 0);
+    loads.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (rest > 0) { alloc[i]++; rest--; } });
+    MODEL.rooms.forEach((r, ri) => {
+      const nP = alloc[ri]; if (!nP) return;
+      const seq = bfsRoute(r.id, k => k.startsWith("s:")); if (!seq) return;
+      spawnPeople(r, nP).forEach(p => sim.people.push({ room: r, v: +r.walkV || 60, t0: tS, route: polyRoute(p, seq, 1.4) }));
+    });
+    sim.gantt.push({ lab: "階避難時間", segs: [[0, tS, "階避難開始時間", "#c9d3dd"], [tS, tS + tT, "歩行", "#6f9fd8"], [tS + tT, tS + tT + tQ, "出口通過", "#e8902a"]], end: pf.tescR, col: "#0b5fa5" });
+    sim.ok = pf.ok;
+    sim.verdict = `<div>火災室: <b>${esc(pf.fire.name)}</b></div>
+      <div>階避難完了時間 t<sub>escape</sub> = ${fmt2(tS)}+${fmt2(tT)}+${fmt2(tQ)} = <b>${fmt2(pf.tescR)}</b> 分</div>
+      <div>階煙降下時間 t<sub>s</sub> = <b>${fmt2(pf.tsmoke)}</b> 分</div>
+      <div style="margin-top:3px">${fmt2(pf.tescR)} ${pfOp(pf)} ${fmt2(pf.tsmoke)} → <b class="${pf.ok ? "ok" : "ng"}">${pfRes(pf)}</b>${pf.ok ? `(余裕 ${fmt2(pf.tsmoke - pf.tescR)} 分)` : ""}</div>`;
+    sim.note = `煙は告示の考え方どおり、火災室→経路上の室の順に、各室で天井から限界煙層高さ(Hlim)まで一定の速さで降下するものとして描いています(前の室がHlimに達すると次の室へ流入)。最後の室(直通階段に面する室)がHlimに達した時刻が階煙降下時間です。<br>人は階避難開始時間に一斉に動き出し、歩行時間の経過後に直通階段の出口を一定の流量(N<sub>eff</sub>·B)で通過します。最後の人が通過する時刻＝階避難完了時間。歩く経路は図から自動で作った目安で、歩行時間は③の歩行距離による値を使用。階段室の高さ(${STAIR_H}m)は表示用です。`;
+  } else {
+    const re = ROOMEV[fireId]; if (!re) return;
+    sim.smoke.push({ key: re.room.id, H: +re.room.Hroom, Hlim: 1.8, t0: 0, t1: re.tsR, ts: re.tsR, from: null, how: "居室避難は Hlim=1.8m" });
+    sim.tsmoke = re.tsR; sim.tesc = re.tescR;
+    const tS = ceil2(re.tstart), tT = ceil2(re.ttravel), tQ = ceil2(re.tqueue);
+    sim.gateOpen = tS + tT; sim.tq = tQ; sim.tstart = tS;
+    const nP = Math.round(re.P);
+    const seq = bfsRoute(re.room.id, k => k !== re.room.id);
+    if (seq) spawnPeople(re.room, nP).forEach(p => sim.people.push({ room: re.room, v: +re.room.walkV || 60, t0: tS, route: polyRoute(p, seq, 1.6) }));
+    sim.gantt.push({ lab: "居室避難時間", segs: [[0, tS, "居室避難開始時間", "#c9d3dd"], [tS, tS + tT, "歩行", "#6f9fd8"], [tS + tT, tS + tT + tQ, "出口通過", "#e8902a"]], end: re.tescR, col: "#0b5fa5" });
+    sim.ok = re.ok;
+    sim.verdict = `<div>居室: <b>${esc(re.room.name)}</b></div>
+      <div>居室避難完了時間 = ${fmt2(tS)}+${fmt2(tT)}+${fmt2(tQ)} = <b>${fmt2(re.tescR)}</b> 分</div>
+      <div>居室煙降下時間 = <b>${fmt2(re.tsR)}</b> 分</div>
+      <div style="margin-top:3px">${fmt2(re.tescR)} ${re.ok ? "≦" : "＞"} ${fmt2(re.tsR)} → <b class="${re.ok ? "ok" : "ng"}">${re.ok ? "OK" : "NG"}</b>${re.ok ? `(余裕 ${fmt2(re.tsR - re.tescR)} 分)` : `(${fmt2(re.tescR - re.tsR)} 分不足)`}</div>`;
+    sim.note = `居室避難: 当該居室で出火し、煙層が床面から1.8mまで降下する時間と、在室者が居室の出口を出終わる時間を比べます。人は居室避難開始時間(√ΣA/30)に動き出し、出口を一定の流量で通過します。`;
+  }
+  sim.smoke.forEach(s => sim.gantt.push({ lab: SCN.rooms[s.key].name + " 煙", segs: [[s.t0, s.t1, `${fmt2(s.ts)}分 → Hlim ${fmt2(s.Hlim)}m`, "#7d8392"]], smoke: true }));
+  // 出口通過の順番: 到着順に一定間隔(最後の人がちょうど避難完了時間)
+  const N = sim.people.length;
+  sim.people.forEach(p => p.ta = p.t0 + p.route.Lg / p.v);
+  sim.people.sort((a, b) => a.ta - b.ta);
+  sim.people.forEach((p, k) => { p.pass = Math.max(p.ta, sim.gateOpen + (k + 1) * sim.tq / Math.max(N, 1)); p.col = new THREE.Color(); });
+  // 経過
+  const ev = [[0, "出火"]];
+  ev.push([sim.tstart, mode === "floor" ? "階避難開始" : "居室避難開始"]);
+  sim.smoke.forEach((s, i) => ev.push([s.t1, `${SCN.rooms[s.key].name} 煙層がHlim(${fmt2(s.Hlim)}m)へ` + (i === sim.smoke.length - 1 ? (mode === "floor" ? " = 階煙降下時間" : " = 居室煙降下時間") : "")]));
+  ev.push([sim.gateOpen, "出口の通過開始"]);
+  ev.push([sim.tesc, "避難完了(最後の人が出口を通過)"]);
+  sim.events = ev.sort((a, b) => a[0] - b[0]);
+  SIM = sim;
+  TMAX = Math.max(sim.tesc, isFinite(sim.tsmoke) ? sim.tsmoke : sim.tesc) * 1.08 + 0.2;
+  // 火源
+  const FR = rectOf(fireId); SCN.fire.position.copy(P2(FR.x + FR.w * 0.62, FR.y + FR.h * 0.42, 0));
+  $("verdict").className = sim.ok ? "pass" : "fail"; $("verdict").innerHTML = sim.verdict;
+  $("modelNote").innerHTML = sim.note;
+  $("events").innerHTML = sim.events.map(([t, s]) => `<button data-t="${t}"><span class="t">${fmt2(t)}分</span>${esc(s)}</button>`).join("");
+  $("events").querySelectorAll("button").forEach(b => b.onclick = () => { setT(+b.dataset.t + 1e-4); playing = false; updPlay(); });
+  drawGantt();
+  setT(0);
+}
+
+/* ---------------- 時刻 → 表示 ---------------- */
+const dummy = new THREE.Object3D(), tmpC = new THREE.Color();
+function smokeZ(s, t) { return t <= s.t0 ? s.H : s.H - (s.H - s.Hlim) * clamp((t - s.t0) / Math.max(s.ts, 1e-6), 0, 1); }
+function update() {
+  if (!SIM) return;
+  const t = T, sm = {};
+  SIM.smoke.forEach(s => sm[s.key] = s);
+  Object.values(SCN.rooms).forEach(n => {
+    const s = sm[n.key], R = n.R;
+    let html = `<b>${esc(n.name)}</b> <span class="sm">CH${fmt2(n.H)}</span>`;
+    if (s && t > s.t0) {
+      const z = smokeZ(s, t), th = n.H - z;
+      n.smoke.visible = th > 0.005; n.smokeTop.visible = n.smoke.visible;
+      n.smoke.scale.set(R.w - 0.1, th, R.h - 0.1); n.smoke.position.copy(P2(R.x + R.w / 2, R.y + R.h / 2, z + th / 2));
+      n.smokeTop.scale.copy(n.smoke.scale); n.smokeTop.position.copy(n.smoke.position);
+      const reach = t >= s.t1;
+      n.smoke.material.opacity = 0.25 + 0.4 * clamp((t - s.t0) / s.ts, 0, 1);
+      n.smoke.material.color.set(reach ? 0x4a4f5c : 0x6b7180);
+      html += `<div class="sm">煙層 <b>${fmt2(z)}</b>m / Hlim ${fmt2(s.Hlim)}</div>` + (reach ? `<div class="hit">Hlim到達 ${fmt2(s.t1)}分</div>` : `<div class="sm">到達まで ${fmt2(s.t1 - t)}分</div>`);
+    } else { n.smoke.visible = n.smokeTop.visible = false; if (s) html += `<div class="sm">煙の流入 ${fmt2(s.t0)}分〜</div>`; }
+    n.hl.visible = !!s && $("optHlim").checked; if (s) n.hl.position.y = s.Hlim;
+    if (n.el._h !== html) { n.el.innerHTML = html; n.el._h = html; }
+  });
+  // 火源
+  SCN.fire.visible = true;
+  const fl = 1 + 0.12 * Math.sin(performance.now() / 90) + 0.06 * Math.sin(performance.now() / 37);
+  SCN.fire.scale.set(fl, fl * 1.1, fl); SCN.fireLight.intensity = 25 * fl;
+  // 煙の粒子: 火源の上昇流+次室への流入
+  let pc = 0;
+  const FR = rectOf(SIM.fireKey), fs = sm[SIM.fireKey];
+  if (fs) for (let k = 0; k < 24; k++) {
+    const ph = ((t * 3 + k / 24) % 1), ang = k * 2.4;
+    dummy.position.copy(SCN.fire.position); dummy.position.x += Math.cos(ang) * ph * 0.8; dummy.position.z += Math.sin(ang) * ph * 0.8; dummy.position.y = 1 + ph * (fs.H - 1.2);
+    dummy.scale.setScalar(0.6 + ph); dummy.updateMatrix(); SCN.puffs.setMatrixAt(pc++, dummy.matrix);
+  }
+  SIM.smoke.forEach(s => {
+    if (!s.from || t < s.t0 || t > s.t1 + 0.3) return;
+    const d = SCN.doors.find(x => (x.a === s.from && x.b === s.key) || (x.b === s.from && x.a === s.key)); if (!d) return;
+    const n = d.a === s.from ? d.n : [-d.n[0], -d.n[1]], fromS = sm[s.from], zTop = Math.min(d.topH, fromS ? fromS.H : d.topH) - 0.15;
+    for (let k = 0; k < 30; k++) {
+      const ph = ((t * 4 + k / 30) % 1), off = ((k * 37) % 10 / 10 - 0.5) * Math.max(d.width, 0.6);
+      const t2 = d.v ? [0, 1] : [1, 0];
+      const x = d.pt[0] - n[0] * 0.6 + n[0] * ph * 3.2 + t2[0] * off, y = d.pt[1] - n[1] * 0.6 + n[1] * ph * 3.2 + t2[1] * off;
+      dummy.position.copy(P2(x, y, zTop + Math.min(ph, 0.3) * 1.2 - (k % 3) * 0.12)); dummy.scale.setScalar(0.5 + ph * 0.8);
+      dummy.updateMatrix(); SCN.puffs.setMatrixAt(pc++, dummy.matrix);
+    }
+  });
+  SCN.puffs.count = pc; SCN.puffs.instanceMatrix.needsUpdate = true;
+  // 人
+  let passed = 0; SIM.people.forEach(p => { if (p.pass <= t) passed++; });
+  const red = $("optRed").checked;
+  let i = 0, queued = 0;
+  SIM.people.forEach((p, k) => {
+    let s, state;
+    if (t < p.t0) { s = 0; state = "idle"; }
+    else if (t < p.pass) {
+      const q = k - passed; // 前に並ぶ人数
+      const sw = (t - p.t0) * p.v, lim = p.route.Lg - 0.5 * (q + 1) * 0.9;
+      s = Math.min(sw, Math.max(lim, 0)); state = sw >= lim - 0.05 ? "queue" : "walk";
+    } else { s = p.route.Lg + (t - p.pass) * p.v; state = "out"; if (s >= p.route.L) return; }
+    if (state === "queue") queued++;
+    const [x, y] = ptAt(p.route, s);
+    let hz = 0;
+    if (state === "out") hz = -Math.min((s - p.route.Lg) * 0.5, 0.9); // 階段へ
+    dummy.position.copy(P2(x, y, hz + PERSON_H / 2)); dummy.scale.setScalar(1); dummy.updateMatrix();
+    SCN.people.setMatrixAt(i, dummy.matrix);
+    let col = state === "idle" ? 0x7b8fa8 : state === "queue" ? 0xe8902a : 0x3d78c9;
+    if (red && state !== "out") { const rk = roomAt(x, y), s2 = rk && sm[rk]; if (s2 && t > s2.t0 && smokeZ(s2, t) < PERSON_H) col = 0xd0342c; }
+    SCN.people.setColorAt(i, tmpC.set(col)); i++;
+  });
+  SCN.people.count = i; SCN.people.instanceMatrix.needsUpdate = true; if (SCN.people.instanceColor) SCN.people.instanceColor.needsUpdate = true;
+  // HUD
+  const mm = Math.floor(t), ss = Math.floor((t - mm) * 60);
+  $("clock").textContent = `${mm}:${String(ss).padStart(2, "0")}`;
+  $("tnum").textContent = `${t.toFixed(2)} 分`;
+  const N = SIM.people.length;
+  $("cnt").innerHTML = `避難済み <b>${passed}</b> / ${N} 人` + (queued ? ` ・ 出口で滞留 ${queued} 人` : "");
+  let ph = t < SIM.tstart ? (mode === "floor" ? "火災覚知・避難開始前" : "避難開始前") : passed < N ? "避難中" : "避難完了";
+  const last = SIM.smoke[SIM.smoke.length - 1];
+  if (last && t >= last.t1) ph += " ・ 煙がHlimに到達";
+  $("phase").textContent = ph;
+  $("seek").value = Math.round(t / TMAX * 1000);
+  const gh = $("gantt").querySelector("#ph"); if (gh) gh.setAttribute("transform", `translate(${GX(t)},0)`);
+}
+function roomAt(x, y) {
+  let best = null, ba = 1e9;
+  Object.values(SCN.rooms).forEach(n => { const R = n.R; if (x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h && R.w * R.h < ba) { ba = R.w * R.h; best = n.key; } });
+  return best;
+}
+function setT(t) { T = clamp(t, 0, TMAX); update(); }
+
+/* ---------------- タイムライン(ガント) ---------------- */
+let GX = t => t;
+function drawGantt() {
+  const svg = $("gantt"), W = svg.clientWidth || 800, rows = SIM.gantt, rh = 20, top = 16, L = 120, Rm = 14;
+  const H = top + rows.length * rh + 20;
+  svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  GX = t => L + (W - L - Rm) * t / TMAX;
+  let s = "";
+  const step = TMAX > 30 ? 5 : TMAX > 12 ? 2 : TMAX > 4 ? 1 : 0.5;
+  for (let t = 0; t <= TMAX + 1e-9; t += step) s += `<line x1="${GX(t)}" x2="${GX(t)}" y1="${top - 3}" y2="${H - 18}" stroke="#e3e8ed"/><text x="${GX(t)}" y="${H - 5}" font-size="10" fill="#5a6b7b" text-anchor="middle">${+t.toFixed(1)}分</text>`;
+  rows.forEach((r, i) => {
+    const y = top + i * rh;
+    s += `<text x="${L - 6}" y="${y + 13}" font-size="11" text-anchor="end" fill="#1a2430">${esc(r.lab)}</text>`;
+    r.segs.forEach(([a, b, lab, col]) => {
+      const w = Math.max(GX(b) - GX(a), 1);
+      s += `<rect x="${GX(a)}" y="${y + 3}" width="${w}" height="${rh - 6}" rx="2" fill="${col}" ${r.smoke ? 'fill-opacity=".75"' : ""}><title>${esc(lab)} ${fmt2(a)}〜${fmt2(b)}分</title></rect>`;
+      if (w > 60) s += `<text x="${GX(a) + 4}" y="${y + 13}" font-size="10" fill="${r.smoke ? "#fff" : "#1a2430"}">${esc(lab)}</text>`;
+    });
+  });
+  const vline = (t, col, lab, left) => isFinite(t) ? `<line x1="${GX(t)}" x2="${GX(t)}" y1="${top - 4}" y2="${H - 18}" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 2"/><text x="${GX(t) + (left ? -4 : 4)}" y="11" font-size="10" fill="${col}" font-weight="700" text-anchor="${left ? "end" : "start"}">${lab} ${fmt2(t)}</text>` : "";
+  const escFirst = SIM.tesc <= SIM.tsmoke; // 早い方を線の左、遅い方を右に書いて重ならないように
+  s += vline(SIM.tesc, "#0b5fa5", "避難完了", escFirst) + vline(SIM.tsmoke, "#c0392b", "煙降下", !escFirst);
+  s += `<g id="ph"><line x1="0" x2="0" y1="${top - 6}" y2="${H - 16}" stroke="#1a2430" stroke-width="2"/><path d="M-5,${top - 10} L5,${top - 10} L0,${top - 4}Z" fill="#1a2430"/></g>`;
+  svg.innerHTML = s;
+}
+function ganttSeek(ev) { const r = $("gantt").getBoundingClientRect(), x = ev.clientX - r.left, W = r.width, L = 120; setT((x - L) / (W - L - 14) * TMAX); }
+let gDrag = false;
+$("gantt").addEventListener("pointerdown", e => { gDrag = true; playing = false; updPlay(); ganttSeek(e); });
+addEventListener("pointermove", e => { if (gDrag) ganttSeek(e); });
+addEventListener("pointerup", () => gDrag = false);
+
+/* ---------------- 操作 ---------------- */
+function updPlay() { $("play").textContent = playing ? "⏸ 停止" : "▶ 再生"; }
+$("play").onclick = () => { if (!playing && T >= TMAX - 1e-6) T = 0; playing = !playing; updPlay(); };
+$("rew").onclick = () => { setT(0); };
+$("seek").oninput = e => { playing = false; updPlay(); setT(+e.target.value / 1000 * TMAX); };
+$("fireSel").onchange = e => { fireId = e.target.value; pathIdx = 0; fillPaths(); };
+$("pathSel").onchange = e => { pathIdx = +e.target.value; buildSim(); };
+$("modeSeg").querySelectorAll("button").forEach(b => b.onclick = () => {
+  mode = b.dataset.m; $("modeSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fireId = null; pathIdx = 0; fillSelectors();
+});
+function applyOpts() { if (!SCN) return; SCN.walls.visible = $("optWalls").checked; labelR.domElement.style.display = $("optLabels").checked ? "" : "none"; update(); }
+["optWalls", "optLabels", "optHlim", "optRed"].forEach(id => $(id).onchange = applyOpts);
+$("rotL").onclick = () => { camAz -= Math.PI / 2; setCam(false); };
+$("rotR").onclick = () => { camAz += Math.PI / 2; setCam(false); };
+$("camTop").onclick = () => setCam(true);
+$("camIso").onclick = () => setCam(false);
+function readFile(f) { const fr = new FileReader(); fr.onload = () => { try { load(JSON.parse(fr.result), f.name); } catch (err) { alert("JSONを読み込めませんでした: " + err.message); } }; fr.readAsText(f); }
+$("file").onchange = e => e.target.files[0] && readFile(e.target.files[0]);
+view.addEventListener("dragover", e => { e.preventDefault(); $("drop").style.display = "flex"; });
+view.addEventListener("dragleave", () => $("drop").style.display = "none");
+view.addEventListener("drop", e => { e.preventDefault(); $("drop").style.display = "none"; const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+addEventListener("resize", () => SIM && drawGantt());
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+  if (playing && SIM) { T += dt / +$("speed").value; if (T >= TMAX) { T = TMAX; playing = false; updPlay(); } }
+  if (SIM) update();
+  controls.update(); renderer.render(scene, camera); labelR.render(scene, camera);
+}
+resize();
+load(SAMPLE);
+(function applyHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("mode") === "room") $("modeSeg").querySelector('[data-m="room"]').click();
+  if (h.get("fire")) { fireId = h.get("fire"); fillSelectors(); }
+  if (h.get("t")) setT(+h.get("t"));
+  if (h.get("az")) { camAz = +h.get("az") * Math.PI / 180; setCam(false); }
+})();
+requestAnimationFrame(loop);
+window.__dbg = () => ({ T, SIM, SCN });
+</script>
+</body>
+</html>

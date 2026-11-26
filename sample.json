@@ -1,0 +1,467 @@
+{
+ "bldgName": "",
+ "floorName": "",
+ "isEscape": false,
+ "stairs": [
+  {
+   "id": "st5",
+   "name": "階段1",
+   "width": 1.2,
+   "groundW": 0.9,
+   "ast": 15,
+   "aloadOverride": "",
+   "special": false
+  }
+ ],
+ "doors": [
+  {
+   "id": "d6",
+   "name": "D1",
+   "width": 0.75,
+   "rawW": "0.8",
+   "topH": 2,
+   "botH": "",
+   "cls": "none",
+   "noEvac": false
+  },
+  {
+   "id": "d13",
+   "name": "D2",
+   "width": 1.6,
+   "rawW": "1.7",
+   "topH": 2,
+   "botH": "",
+   "cls": "none",
+   "noEvac": false
+  },
+  {
+   "id": "d25",
+   "name": "D3",
+   "width": 0.75,
+   "rawW": "0.8",
+   "topH": 2,
+   "botH": "",
+   "cls": "d2",
+   "noEvac": false
+  },
+  {
+   "id": "d29",
+   "name": "D4",
+   "width": 0.7,
+   "rawW": "0.8",
+   "topH": 2,
+   "botH": "",
+   "cls": "none",
+   "noEvac": false
+  }
+ ],
+ "rooms": [
+  {
+   "id": "r1",
+   "name": "会議室",
+   "kind": "room",
+   "verify": true,
+   "useKey": "meeting",
+   "p": 0.125,
+   "ql": 160,
+   "walkV": 78,
+   "interior": "funen",
+   "area": 35,
+   "Hroom": 2.8,
+   "Hlow": "",
+   "Htop": "",
+   "lRoomExit": 7.06,
+   "lStair": 19.29,
+   "lStairAlt": "",
+   "annex": {
+    "has": false,
+    "items": []
+   },
+   "exits": [
+    {
+     "id": "e21",
+     "doorType": "d6",
+     "to": {
+      "type": "room",
+      "ref": "r17"
+     },
+     "pcT": 0.556,
+     "pcSeg": {
+      "r17": 0
+     },
+     "pcDir": 1
+    }
+   ],
+   "smoke": {
+    "type": "none",
+    "zoned": false,
+    "tarekabeH": "",
+    "Asc": "",
+    "Aa": "",
+    "s": "",
+    "openings": []
+   },
+   "_fold": true
+  },
+  {
+   "id": "r2",
+   "name": "室事務",
+   "kind": "room",
+   "verify": true,
+   "useKey": "office",
+   "p": 0.125,
+   "ql": 560,
+   "walkV": 78,
+   "interior": "funen",
+   "area": 170,
+   "Hroom": 3,
+   "Hlow": "",
+   "Htop": "",
+   "lRoomExit": 22.41,
+   "lStair": 37.48,
+   "lStairAlt": "",
+   "annex": {
+    "has": false,
+    "items": []
+   },
+   "exits": [
+    {
+     "id": "e19",
+     "doorType": "d13",
+     "to": {
+      "type": "room",
+      "ref": "r17"
+     },
+     "pcT": 0.13,
+     "pcSeg": {
+      "r17": 0
+     },
+     "pcDir": 1
+    }
+   ],
+   "smoke": {
+    "type": "none",
+    "zoned": false,
+    "tarekabeH": "",
+    "Asc": "",
+    "Aa": "",
+    "s": "",
+    "openings": []
+   },
+   "_fold": true
+  },
+  {
+   "id": "r3",
+   "name": "応接室",
+   "kind": "room",
+   "verify": true,
+   "useKey": "meeting",
+   "p": 0.125,
+   "ql": 160,
+   "walkV": 78,
+   "interior": "funen",
+   "area": 35,
+   "Hroom": 2.7,
+   "Hlow": "",
+   "Htop": "",
+   "lRoomExit": 8.94,
+   "lStair": 16.08,
+   "lStairAlt": "",
+   "annex": {
+    "has": false,
+    "items": []
+   },
+   "exits": [
+    {
+     "id": "e23",
+     "doorType": "d6",
+     "to": {
+      "type": "room",
+      "ref": "r17"
+     },
+     "pcT": 0.278,
+     "pcSeg": {
+      "r17": 0
+     },
+     "pcDir": 1
+    }
+   ],
+   "smoke": {
+    "type": "none",
+    "zoned": false,
+    "tarekabeH": "",
+    "Asc": "",
+    "Aa": "",
+    "s": "",
+    "openings": []
+   },
+   "_fold": true
+  },
+  {
+   "id": "r17",
+   "name": "廊下1",
+   "kind": "corridor",
+   "verify": false,
+   "useKey": "corridor",
+   "p": 0,
+   "ql": 32,
+   "walkV": 78,
+   "interior": "funen",
+   "area": 20,
+   "Hroom": 2.5,
+   "Hlow": "",
+   "Htop": "",
+   "lRoomExit": "",
+   "lStair": "",
+   "lStairAlt": "",
+   "annex": {
+    "has": false,
+    "items": []
+   },
+   "exits": [
+    {
+     "id": "e20",
+     "doorType": "d13",
+     "to": {
+      "type": "room",
+      "ref": "r2"
+     },
+     "pcT": 0.13,
+     "pcSeg": {
+      "r17": 0
+     }
+    },
+    {
+     "id": "e22",
+     "doorType": "d6",
+     "to": {
+      "type": "room",
+      "ref": "r1"
+     },
+     "pcT": 0.556,
+     "pcSeg": {
+      "r17": 0
+     }
+    },
+    {
+     "id": "e24",
+     "doorType": "d6",
+     "to": {
+      "type": "room",
+      "ref": "r3"
+     },
+     "pcT": 0.278,
+     "pcSeg": {
+      "r17": 0
+     }
+    },
+    {
+     "id": "e26",
+     "doorType": "d25",
+     "to": {
+      "type": "room",
+      "ref": "r18"
+     },
+     "pcT": 0.515,
+     "pcSeg": {
+      "r17": 0,
+      "r18": 0
+     },
+     "pcDir": 1
+    }
+   ],
+   "smoke": {
+    "type": "none",
+    "zoned": false,
+    "tarekabeH": "",
+    "Asc": "",
+    "Aa": "",
+    "s": "",
+    "openings": []
+   },
+   "_fold": true,
+   "fireExempt": true
+  },
+  {
+   "id": "r18",
+   "name": "廊下2",
+   "kind": "corridor",
+   "verify": false,
+   "useKey": "corridor",
+   "p": 0,
+   "ql": 32,
+   "walkV": 78,
+   "interior": "funen",
+   "area": 5,
+   "Hroom": 2.5,
+   "Hlow": "",
+   "Htop": "",
+   "lRoomExit": "",
+   "lStair": "",
+   "lStairAlt": "",
+   "annex": {
+    "has": false,
+    "items": []
+   },
+   "exits": [
+    {
+     "id": "e27",
+     "doorType": "d25",
+     "to": {
+      "type": "room",
+      "ref": "r17"
+     },
+     "pcT": 0.515,
+     "pcSeg": {
+      "r17": 0,
+      "r18": 0
+     }
+    },
+    {
+     "id": "e30",
+     "doorType": "d29",
+     "to": {
+      "type": "stair",
+      "ref": "st5"
+     },
+     "pcT": 0.749,
+     "pcSeg": {
+      "r18": 0
+     }
+    }
+   ],
+   "smoke": {
+    "type": "none",
+    "zoned": false,
+    "tarekabeH": "",
+    "Asc": "",
+    "Aa": "",
+    "s": "",
+    "openings": []
+   },
+   "_fold": false,
+   "fireExempt": true
+  }
+ ],
+ "prorate": {
+  "mix": [],
+  "walk": []
+ },
+ "ponchi": {
+  "pos": {
+   "r1": {
+    "x": 12,
+    "y": 0.8,
+    "w": 8.239,
+    "h": 4.472
+   },
+   "r2": {
+    "x": 12,
+    "y": -13.147,
+    "w": 13.4,
+    "h": 12.747
+   },
+   "r3": {
+    "x": 20.239,
+    "y": 0.8,
+    "w": 7.9,
+    "h": 4.472
+   },
+   "r4": {
+    "x": 12,
+    "y": -0.4,
+    "w": 16.139,
+    "h": 1.2
+   },
+   "s:st5": {
+    "x": 25.4,
+    "y": -5.877,
+    "w": 2.739,
+    "h": 5.477
+   },
+   "r16": {
+    "x": 32,
+    "y": -3,
+    "w": 9.7,
+    "h": 1.2
+   },
+   "r17": {
+    "x": 12,
+    "y": -0.4,
+    "w": 13.4,
+    "h": 1.2
+   },
+   "r18": {
+    "x": 25.4,
+    "y": -0.4,
+    "w": 2.739,
+    "h": 1.2
+   }
+  },
+  "area": {
+   "r1": 36.84,
+   "r2": 170.81,
+   "r3": 35.33,
+   "r4": 19.37,
+   "s:st5": 15,
+   "r16": 11.64,
+   "r17": 16.08,
+   "r18": 3.29
+  },
+  "bars": {
+   "r4": {
+    "w": 1.2,
+    "segs": [
+     {
+      "x1": 12.6,
+      "y1": 0.2,
+      "x2": 27.539,
+      "y2": 0.2
+     }
+    ]
+   },
+   "r16": {
+    "w": 1.2,
+    "segs": [
+     {
+      "x1": 38.6,
+      "y1": -2.4,
+      "x2": 41.1,
+      "y2": -2.4
+     },
+     {
+      "x1": 34.139,
+      "y1": -2.4,
+      "x2": 32.6,
+      "y2": -2.4
+     }
+    ]
+   },
+   "r17": {
+    "w": 1.2,
+    "segs": [
+     {
+      "x1": 12.6,
+      "y1": 0.2,
+      "x2": 24.8,
+      "y2": 0.2
+     }
+    ]
+   },
+   "r18": {
+    "w": 1.2,
+    "segs": [
+     {
+      "x1": 26,
+      "y1": 0.2,
+      "x2": 27.539,
+      "y2": 0.2
+     }
+    ]
+   }
+  },
+  "showDist": true,
+  "showDistS": true
+ },
+ "rd": 3
+}
