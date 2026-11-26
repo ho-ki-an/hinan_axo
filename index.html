@@ -1090,6 +1090,7 @@ const fmt2 = x => isFinite(x) ? (+x).toFixed(2) : "∞";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const STAIR_H = 3.5;          // 階段室の表示高さ(入力値がないため表示用)
 const PERSON_H = 1.6;
+const DN = { LAND: 1.1, RISE: 0.18, TREAD: 0.27, N: 7, PIT: 1.9 }; // 階段室の下り表現(踊場・段・途中で省略)
 const DOORCOL = { c2: 0x2f6fd6, c1: 0xe07b00, other: 0x8a96a3 };
 
 /* ---------------- 状態 ---------------- */
@@ -1238,15 +1239,19 @@ function buildScene() {
   nodes.forEach(n => { x0 = Math.min(x0, n.R.x); y0 = Math.min(y0, n.R.y); x1 = Math.max(x1, n.R.x + n.R.w); y1 = Math.max(y1, n.R.y + n.R.h); hmax = Math.max(hmax, n.H); });
   camCenter.set((x0 + x1) / 2, hmax * 0.35, (y0 + y1) / 2); camSpan = Math.max(x1 - x0, y1 - y0) * 0.95 + 4;
   // 地盤
-  const base = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 3, 0.2, y1 - y0 + 3), new THREE.MeshLambertMaterial({ color: 0xdde3e9 }));
-  base.position.set((x0 + x1) / 2, -0.11, (y0 + y1) / 2); root.add(base);
+  const bs = new THREE.Shape(); // 平面(x,−y)で描いて寝かせる
+  bs.moveTo(x0 - 1.5, -(y0 - 1.5)); bs.lineTo(x1 + 1.5, -(y0 - 1.5)); bs.lineTo(x1 + 1.5, -(y1 + 1.5)); bs.lineTo(x0 - 1.5, -(y1 + 1.5)); bs.closePath();
+  nodes.filter(n => n.kind === "stair").forEach(n => { const R = n.R, h = new THREE.Path();
+    h.moveTo(R.x, -R.y); h.lineTo(R.x, -(R.y + R.h)); h.lineTo(R.x + R.w, -(R.y + R.h)); h.lineTo(R.x + R.w, -R.y); h.closePath(); bs.holes.push(h); });
+  const base = new THREE.Mesh(new THREE.ExtrudeGeometry(bs, { depth: 0.2, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color: 0xdde3e9 }));
+  base.rotation.x = -Math.PI / 2; base.position.y = -0.2; root.add(base);
 
   const floorCol = { room: 0xfbe9ef, corridor: 0xe6eef8, lobby: 0xe9f3ea, stair: 0xe3e7eb };
   nodes.forEach(n => {
     const { R, H } = n, g = new THREE.Group(); root.add(g);
     const fl = new THREE.Mesh(new THREE.BoxGeometry(R.w - 0.06, 0.06, R.h - 0.06), new THREE.MeshLambertMaterial({ color: floorCol[n.kind] || 0xf0f0f0 }));
-    fl.position.copy(P2(R.x + R.w / 2, R.y + R.h / 2, 0.03)); g.add(fl);
-    if (n.kind === "stair") addStairSteps(g, R);
+    fl.position.copy(P2(R.x + R.w / 2, R.y + R.h / 2, 0.03));
+    if (n.kind === "stair") addStairDown(g, R, n.key); else g.add(fl);
     // 壁(建具の開口を抜く)
     buildWalls(n);
     // 煙層
@@ -1294,19 +1299,35 @@ function buildScene() {
   resize(); setCam(false);
   applyOpts();
 }
-function addStairSteps(g, R) {
-  const long = R.h >= R.w, n = 10, mat = new THREE.MeshLambertMaterial({ color: 0xc9d0d7 });
-  const L = long ? R.h : R.w, W = (long ? R.w : R.h) / 2 - 0.1;
-  for (let i = 0; i < n; i++) { // 折返し階段の上り側を段で表現
-    const h = (i + 1) * (STAIR_H / 2) / n, d = (L - 1.6) / n;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(long ? W : d, h, long ? d : W), mat);
-    if (long) b.position.copy(P2(R.x + 0.05 + W / 2, R.y + R.h - 0.8 - (i + 0.5) * d, h / 2));
-    else b.position.copy(P2(R.x + 0.8 + (i + 0.5) * d, R.y + 0.05 + W / 2, h / 2));
-    g.add(b);
-  }
+function addStairDown(g, R, key) { // 入口側の踊場から下る段を途中まで描く(残りは省略)
+  const d = SCN.doors.find(x => (x.a === key || x.b === key) && !x.noEvac);
+  const n = d ? (d.b === key ? d.n : [-d.n[0], -d.n[1]]) : [0, -1];
+  const dp = d ? d.pt : [R.x + R.w * 0.75, R.y + R.h];
+  const vert = n[0] === 0, span = vert ? R.w : R.h, lo = vert ? R.x : R.y, depth = vert ? R.h : R.w;
+  const c = vert ? dp[0] : dp[1], e0 = vert ? dp[1] : dp[0];
+  const half = (c - lo) > span / 2 ? [lo + span / 2, lo + span] : [lo, lo + span / 2]; // 入口のある側の半分が下り
+  const toXY = (u, w) => vert ? [w, e0 + n[1] * u] : [e0 + n[0] * u, w];
+  const box = (u0, u1, w0, w1, z0, z1, m) => {
+    const a = toXY(u0, w0), b = toXY(u1, w1), xa = Math.min(a[0], b[0]), xb = Math.max(a[0], b[0]), ya = Math.min(a[1], b[1]), yb = Math.max(a[1], b[1]);
+    const o = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, z1 - z0, yb - ya), m); o.position.copy(P2((xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2)); g.add(o); return o; };
+  const mLand = new THREE.MeshLambertMaterial({ color: 0xe3e7eb }), mStep = new THREE.MeshLambertMaterial({ color: 0xc9d0d7 }), mPit = new THREE.MeshLambertMaterial({ color: 0x8e98a3 });
+  box(0, DN.LAND, lo + 0.03, lo + span - 0.03, -0.2, 0.06, mLand);                 // 踊場(階の床と同じ高さ)
+  for (let i = 0; i < DN.N; i++) box(DN.LAND + i * DN.TREAD, DN.LAND + (i + 1) * DN.TREAD, half[0] + 0.05, half[1] - 0.05, -DN.PIT, -(i + 1) * DN.RISE, mStep);
+  box(DN.LAND, depth, lo + 0.03, lo + span - 0.03, -DN.PIT - 0.06, -DN.PIT, mPit);  // 下階側(省略部)
+  // 省略線(ジグザグ)と下り矢印
+  const uEnd = DN.LAND + DN.N * DN.TREAD, zEnd = -DN.N * DN.RISE + 0.02, zz = [];
+  for (let k = 0; k <= 8; k++) { const w = half[0] + (half[1] - half[0]) * k / 8, u = uEnd + (k % 2 ? 0.12 : -0.12); const q = toXY(u, w); zz.push(P2(q[0], q[1], zEnd)); }
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(zz), new THREE.LineBasicMaterial({ color: 0x1a2430 })));
+  const wm = (half[0] + half[1]) / 2, ar = [];
+  for (let i = -1; i < DN.N - 1; i++) { const u = DN.LAND + (i + 0.5) * DN.TREAD, q = toXY(u, wm); ar.push(P2(q[0], q[1], (i < 0 ? 0.06 : -(i + 1) * DN.RISE) + 0.03)); }
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ar), new THREE.LineBasicMaterial({ color: 0xc0392b })));
+  const tip = ar[ar.length - 1], qL = toXY(DN.LAND + (DN.N - 2.2) * DN.TREAD, wm - 0.25), qR = toXY(DN.LAND + (DN.N - 2.2) * DN.TREAD, wm + 0.25);
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([P2(qL[0], qL[1], tip.y), tip, P2(qR[0], qR[1], tip.y)]), new THREE.LineBasicMaterial({ color: 0xc0392b })));
+  const el = document.createElement("div"); el.className = "lab"; el.innerHTML = '<span style="color:#c0392b;font-weight:700">下り ▼</span>';
+  const q0 = toXY(DN.LAND * 0.5, wm), lb = new CSS2DObject(el); lb.position.copy(P2(q0[0], q0[1], 0.5)); g.add(lb);
 }
 function buildWalls(n) {
-  const { R, H, key } = n;
+  const { R, H, key } = n, z0 = n.kind === "stair" ? -DN.PIT : 0;
   const mat = new THREE.MeshLambertMaterial({ color: n.kind === "stair" ? 0xb9c3cc : 0xf2f4f6, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
   const lmat = new THREE.LineBasicMaterial({ color: 0x5f6b78 });
   const edges = [
@@ -1325,13 +1346,13 @@ function buildWalls(n) {
       if (ed.v) m.rotation.y = Math.PI / 2;
       m.renderOrder = 1; SCN.walls.add(m);
     };
-    ops.forEach(o => { panel(cur, o.lo, 0, H); panel(o.lo, o.hi, o.top, H); cur = o.hi; });
-    panel(cur, ed.hi, 0, H);
+    ops.forEach(o => { panel(cur, o.lo, z0, H); panel(o.lo, o.hi, z0, 0); panel(o.lo, o.hi, o.top, H); cur = o.hi; });
+    panel(cur, ed.hi, z0, H);
   });
   // 上端・柱の線
   const c = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h]];
   const seg = [];
-  c.forEach((p, i) => { const q = c[(i + 1) % 4]; seg.push(P2(p[0], p[1], H), P2(q[0], q[1], H), P2(p[0], p[1], 0), P2(p[0], p[1], H), P2(p[0], p[1], 0), P2(q[0], q[1], 0)); });
+  c.forEach((p, i) => { const q = c[(i + 1) % 4]; seg.push(P2(p[0], p[1], H), P2(q[0], q[1], H), P2(p[0], p[1], z0), P2(p[0], p[1], H), P2(p[0], p[1], 0), P2(q[0], q[1], 0)); });
   SCN.walls.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), lmat));
 }
 
@@ -1410,7 +1431,7 @@ function buildSim() {
     MODEL.rooms.forEach((r, ri) => {
       const nP = alloc[ri]; if (!nP) return;
       const seq = bfsRoute(r.id, k => k.startsWith("s:")); if (!seq) return;
-      spawnPeople(r, nP).forEach(p => sim.people.push({ room: r, v: +r.walkV || 60, t0: tS, route: polyRoute(p, seq, 1.4) }));
+      spawnPeople(r, nP).forEach(p => sim.people.push({ room: r, v: +r.walkV || 60, t0: tS, route: polyRoute(p, seq, DN.LAND + DN.N * DN.TREAD), down: true }));
     });
     sim.gantt.push({ lab: "階避難時間", segs: [[0, tS, "階避難開始時間", "#c9d3dd"], [tS, tS + tT, "歩行", "#6f9fd8"], [tS + tT, tS + tT + tQ, "出口通過", "#e8902a"]], end: pf.tescR, col: "#0b5fa5" });
     sim.ok = pf.ok;
@@ -1524,7 +1545,7 @@ function update() {
     if (state === "queue") queued++;
     const [x, y] = ptAt(p.route, s);
     let hz = 0;
-    if (state === "out") hz = -Math.min((s - p.route.Lg) * 0.5, 0.9); // 階段へ
+    if (state === "out" && p.down) { const u = s - p.route.Lg; hz = u <= DN.LAND ? 0 : -(u - DN.LAND) / DN.TREAD * DN.RISE; } // 踊場→下りの段
     dummy.position.copy(P2(x, y, hz + PERSON_H / 2)); dummy.scale.setScalar(1); dummy.updateMatrix();
     SCN.people.setMatrixAt(i, dummy.matrix);
     let col = state === "idle" ? 0x7b8fa8 : state === "queue" ? 0xe8902a : 0x3d78c9;
